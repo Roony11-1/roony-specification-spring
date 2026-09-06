@@ -1,6 +1,7 @@
 package io.github.roony11_1.specification.spring;
 
 import io.github.roony11_1.specification.core.FilterCondition;
+import io.github.roony11_1.specification.core.FilterConditions;
 import io.github.roony11_1.specification.core.FilterOperator;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -10,7 +11,7 @@ import jakarta.persistence.criteria.Root;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.domain.Specification;
 
-import java.util.Map;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,26 +41,17 @@ class FilterSpecificationBuilderTest {
     }
 
     @Test
-    void buildDevuelveUnaSpecificationQueTraduceFiltros() {
-        var builder = new FilterSpecificationBuilder<Object>()
-                .withAliases(Map.of("sucursal", "sucursal.nombre"))
-                .withConditions(Map.of("sucursal", "Central", "page", "1"));
+    void buildSinCondicionesDevuelveConjuncion() {
+        when(cb.conjunction()).thenReturn(predicate);
 
-        stubPath("sucursal.nombre", String.class);
-        when(cb.equal(any(), eq("Central"))).thenReturn(predicate);
-        when(cb.and(any(Predicate[].class))).thenReturn(predicate);
+        Specification<Object> specification = new FilterSpecificationBuilder<Object>().build();
 
-        Specification<Object> specification = builder.build();
-
-        assertThat(specification).isNotNull();
-        Predicate result = specification.toPredicate(root, query, cb);
-
-        assertThat(result).isSameAs(predicate);
-        verify(cb).equal(any(), eq("Central"));
+        assertThat(specification.toPredicate(root, query, cb)).isSameAs(predicate);
+        verify(cb).conjunction();
     }
 
     @Test
-    void buildConCondicionDirecta() {
+    void buildConCondicionDirectaDelegaEnJpaPredicateBuilder() {
         var builder = new FilterSpecificationBuilder<Object>()
                 .withCondition(new FilterCondition("id", FilterOperator.EQ, "5"));
 
@@ -71,5 +63,41 @@ class FilterSpecificationBuilderTest {
 
         assertThat(specification.toPredicate(root, query, cb)).isSameAs(predicate);
         verify(cb).equal(any(), eq(5L));
+    }
+
+    @Test
+    void buildConListaDeCondiciones() {
+        var builder = new FilterSpecificationBuilder<Object>()
+                .withConditions(List.of(
+                        new FilterCondition("id", FilterOperator.EQ, "5"),
+                        new FilterCondition("activo", FilterOperator.EQ, "true")));
+
+        stubPath("id", Long.class);
+        stubPath("activo", Boolean.class);
+        when(cb.equal(any(), eq(5L))).thenReturn(predicate);
+        when(cb.equal(any(), eq(true))).thenReturn(predicate);
+        when(cb.and(any(Predicate[].class))).thenReturn(predicate);
+
+        Specification<Object> specification = builder.build();
+
+        assertThat(specification.toPredicate(root, query, cb)).isSameAs(predicate);
+        verify(cb).and(any(Predicate[].class));
+    }
+
+    @Test
+    void buildConFilterConditionsConCampoAnidado() {
+        FilterConditions conditions = new FilterConditions()
+                .add(new FilterCondition("sucursal.nombre", FilterOperator.EQ, "Central"));
+
+        var builder = new FilterSpecificationBuilder<Object>().withConditions(conditions);
+
+        stubPath("sucursal.nombre", String.class);
+        when(cb.equal(any(), eq("Central"))).thenReturn(predicate);
+        when(cb.and(any(Predicate[].class))).thenReturn(predicate);
+
+        Specification<Object> specification = builder.build();
+
+        assertThat(specification.toPredicate(root, query, cb)).isSameAs(predicate);
+        verify(cb).equal(any(), eq("Central"));
     }
 }

@@ -1,52 +1,64 @@
 package io.github.roony11_1.specification.spring;
 
 import io.github.roony11_1.specification.core.FilterCondition;
-import io.github.roony11_1.specification.core.FilterPredicateBuilder;
+import io.github.roony11_1.specification.core.FilterConditions;
+import io.github.roony11_1.specification.jpa.JpaPredicateBuilder;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * Construye una {@link Specification} de Spring Data JPA a partir de las
  * condiciones de filtro de roony-specification-core.
  * <p>
- * Es la versión "Spring" de {@link FilterPredicateBuilder}: en lugar de exponer
- * un {@code Predicate} de Criteria API, expone una {@link Specification} lista
- * para usarse con {@code JpaSpecificationExecutor}.
+ * Es el puente entre {@link FilterConditions} y {@code Specification}: delega
+ * la generacion del {@code Predicate} en {@link JpaPredicateBuilder}
+ * (roony-specification-jpa) sin duplicar logica de paths ni conversion de valores.
+ * <p>
+ * La conversion {@code Map<String, String> → FilterConditions} pertenece a
+ * roony-specification-query-params y queda fuera de este modulo.
  *
  * @param <T> tipo de la entidad
  */
-public class FilterSpecificationBuilder<T> 
+public class FilterSpecificationBuilder<T>
 {
-    private final FilterPredicateBuilder delegate = new FilterPredicateBuilder();
+    private final JpaPredicateBuilder delegate;
 
-    public FilterSpecificationBuilder<T> withCondition(FilterCondition condition) 
+    public FilterSpecificationBuilder()
+    {
+        this.delegate = new JpaPredicateBuilder();
+    }
+
+    public FilterSpecificationBuilder(FilterConditions conditions)
+    {
+        this.delegate = new JpaPredicateBuilder(conditions);
+    }
+
+    public FilterSpecificationBuilder(List<FilterCondition> conditions)
+    {
+        this.delegate = new JpaPredicateBuilder(conditions);
+    }
+
+    public FilterSpecificationBuilder<T> withCondition(FilterCondition condition)
     {
         delegate.withCondition(condition);
         return this;
     }
 
-    public FilterSpecificationBuilder<T> withConditions(List<FilterCondition> conditions) 
+    public FilterSpecificationBuilder<T> withConditions(List<FilterCondition> conditions)
     {
         delegate.withConditions(conditions);
         return this;
     }
 
-    public FilterSpecificationBuilder<T> withAliases(Map<String, String> aliases) 
+    public FilterSpecificationBuilder<T> withConditions(FilterConditions conditions)
     {
-        delegate.withAliases(aliases);
+        delegate.withConditions(conditions.getConditions());
         return this;
     }
 
-    public FilterSpecificationBuilder<T> withConditions(Map<String, String> filters) 
+    public Specification<T> build()
     {
-        delegate.withConditions(filters);
-        return this;
-    }
-
-    public Specification<T> build() 
-    {
-        return delegate::toPredicate;
+        return (root, query, cb) -> delegate.toPredicate(root, query, cb);
     }
 }

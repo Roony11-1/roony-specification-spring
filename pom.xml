@@ -6,7 +6,7 @@
 
     <groupId>io.github.roony11-1</groupId>
     <artifactId>roony-specification-spring</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <packaging>jar</packaging>
 
     <name>roony-specification-spring</name>
@@ -23,6 +23,11 @@
         <dependency>
             <groupId>io.github.roony11-1</groupId>
             <artifactId>roony-specification-core</artifactId>
+            <version>1.1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.roony11-1</groupId>
+            <artifactId>roony-specification-jpa</artifactId>
             <version>1.0.0</version>
         </dependency>
 
@@ -30,12 +35,6 @@
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-jpa</artifactId>
             <version>3.5.13</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>jakarta.persistence</groupId>
-            <artifactId>jakarta.persistence-api</artifactId>
-            <version>3.1.0</version>
             <scope>provided</scope>
         </dependency>
 
