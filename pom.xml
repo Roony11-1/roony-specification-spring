@@ -21,6 +21,9 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- El repo se construye con `mvn verify` sin claves GPG; la firma sigue disponible con -Dgpg.skip=false -->
+        <gpg.skip>true</gpg.skip>
+        <spring-boot.version>4.2.0</spring-boot.version>
     </properties>
 
     <dependencies>
@@ -35,6 +38,14 @@
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-jpa</artifactId>
             <version>4.2.0</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Auto-configuracion Spring Boot 4: @AutoConfiguration, @ConditionalOn*; el consumidor aporta Spring Boot -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+            <version>${spring-boot.version}</version>
             <scope>provided</scope>
         </dependency>
 
@@ -56,6 +67,14 @@
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
             <version>5.14.2</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Tests de auto-configuracion con ApplicationContextRunner -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-test</artifactId>
+            <version>${spring-boot.version}</version>
             <scope>test</scope>
         </dependency>
 

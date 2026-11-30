@@ -55,11 +55,37 @@ Esto permite utilizar el mismo modelo de condiciones independientemente de la ca
 <dependency>
     <groupId>io.github.roony11-1</groupId>
     <artifactId>roony-specification-spring</artifactId>
-    <version>1.1.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 
-`spring-data-jpa` se declara como dependencia `provided`, ya que normalmente forma parte de la aplicación que consume esta librería.
+`spring-data-jpa` se declara como dependencia `provided`, ya que normalmente forma parte de la aplicación que consume esta librería. En **Spring Boot 4** añade `spring-boot-starter-data-jpa` en la aplicación; `spring-boot-autoconfigure` se declara `provided`. Java **21**.
+
+## Auto-configuración Spring Boot 4
+
+Este módulo incluye auto-configuración (`RoonySpecificationAutoConfiguration`), registrada con
+`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` (**no** `spring.factories`; mecanismo único, como `roony-error-spring-starter`):
+
+* `@AutoConfiguration`.
+* `@ConditionalOnClass(Specification.class)` (`org.springframework.data.jpa.domain.Specification`): solo si Spring Data JPA está en el classpath.
+* `@ConditionalOnProperty(prefix="roony.specification", name="enabled", matchIfMissing=true)`: activa por defecto; `roony.specification.enabled=false` la apaga.
+* `@ConditionalOnMissingBean` en **todos** los beans: declara tu propio bean para sobrescribir.
+
+```properties
+roony.specification.enabled=true
+```
+
+**No** se registra un `FilterSpecificationBuilder` singleton: es **mutable** y **no thread-safe**. Se expone un bean **`FilterSpecificationBuilderFactory`** (singleton sin estado, `@ConditionalOnMissingBean`) que entrega un **builder nuevo por llamada** (`create()`, `create(FilterConditions)`, `create(List<FilterCondition>)`):
+
+```java
+@Autowired
+FilterSpecificationBuilderFactory specifications;
+
+Specification<Usuario> spec = specifications
+        .<Usuario>create()
+        .withConditions(conditions)
+        .build();
+```
 
 ## Uso
 
@@ -127,7 +153,7 @@ Specification<Producto> specification =
                         )
                 )
                 .build()
-                .and(scope.granjaSpec.via("id"));
+                .and(otherSpecification);
 ```
 
 ## Operadores
@@ -188,10 +214,29 @@ Cada módulo tiene una responsabilidad concreta:
 * `roony-specification-core`
 * `roony-specification-jpa`
 * `spring-data-jpa` (`provided`)
+* `spring-boot-autoconfigure` (`provided`, Spring Boot 4.2.0)
+
+## `FilterExpression`, allowlist, conversión, paths, factories
+
+* **`FilterExpression`** (core 2.0.0, `core.filter`): **AND + OR + NOT** (`Condition`/`And`/`Or`/`Not`, `and/or/not`, `FilterConditions.toExpression()`). `withExpression(expr)`, `withExpression(...).build()`, `build(expr)` (one-shot, no muta), `new FilterSpecificationBuilder<>(expr)`. Condiciones acumuladas se combinan con la expresión mediante **AND**. `And[]`→`conjunction`, `Or[]`→`disjunction`. **No XOR**. `FilterConditions` sigue **AND plano**; vacío→`conjunction`. Semántica SQL **3VL** heredada de JPA/Criteria; no se promete paridad con `InMemoryFilter` (2VL).
+* **Allowlist** (`FilterableFields`, core; **default-deny**): `withFilterable(FilterableFields)`, `withFilterable(Class<T>)`, `withFilterable(Class<T>, FilterableModel)`. Valida **todas las hojas** (condiciones + `FilterExpression`, dentro de `NOT`/`OR`): `INVALID_FIELD`/`INVALID_OPERATOR`; alias resuelto para validar **sin reescribir** `field`; campo emitido = nombre interno; `page/size/sort` fuera. **No es control de acceso a la base de datos** ni sustituye autorización; no `Hibernate @Filter`; no SQL concatenado; no enumeración. `@Filterable` ≠ `@Filter`.
+* **Conversión**: `withConverter(IValueConverter)` (null→`DefaultValueConverter`); constructores con `IValueConverter`/`PathResolver`. `MISSING_VALUE`/`INVALID_VALUE`/`UNSUPPORTED_TYPE`/`INVALID_ARITY`/`INVALID_COLLECTION` se propagan. `FilterException(FilterErrorCode,...)`.
+* **Paths**: `withPathResolver(PathResolver)` (null→`PathResolver.defaultResolver()`); `DotPathResolver`; `a.b`; `INVALID_FIELD`.
+* **Factories**: `FilterSpecificationBuilder.builder()`, `specification(FilterCondition|FilterConditions|List<FilterCondition>|FilterExpression)`, `FilterSpecificationBuilderFactory`. `build()` nunca `null`; `Specification.and/or/not`, `where`.
+* **Copia defensiva**: constructores/`withConditions(FilterConditions)` copian; no se muta el argumento; `null` lista→no-op; `null` condición no permitida; `null FilterConditions`→vacío; `null` expresión→se ignora. `FilterSpecificationBuilder` no es thread-safe.
 
 ## Versionado
 
 Las versiones siguen [Semantic Versioning](https://semver.org/).
+
+### 2.0.0
+
+* **Migración core 1.x → 2.0.0**: `io.github.roony11_1.specification.core.FilterCondition/FilterConditions/FilterOperator` → `...core.filter.*`; `FilterException` → `io.github.roony11_1.specification.core.exceptions.FilterException` (+`FilterErrorCode`).
+* Sobre `roony-specification-core` **2.0.0** + `roony-specification-jpa` **2.0.0**; **Jakarta Persistence 3.2.0**; **Spring Boot 4 / spring-data-jpa 4.x**; Java **21**; `maven.compiler.release=21`.
+* **Aditivo sobre 1.1.0** sin romper firmas propias: `FilterExpression`, `withExpression`, `build(FilterExpression)`, `withConverter`, `withPathResolver`, `withFilterable`, factories estáticas, copia defensiva; `withConditions(FilterConditions)`/`withConditions(List)` null-safe.
+* **Nuevo**: auto-configuración Spring Boot 4 `RoonySpecificationAutoConfiguration` + `FilterSpecificationBuilderFactory`. No se expone `FilterSpecificationBuilder` singleton.
+* Corregido el código 1.x roto contra core 2.0.0 (imports `core.filter`); `build()`→`toPredicate` (no `specificationBuilder.build` sobre `JpaPredicateBuilder`); tabla con `BETWEEN`/`ILIKE`; corregido ejemplo `.and(...)`.
+* Sin nueva dependencia fuera de `spring-boot-autoconfigure` (`provided`) / `spring-boot-test` (test). `mvn -q verify` (Windows PowerShell `mvn -q verify`); sin GPG obligatorio (`gpg.skip=true` por defecto; `-Dgpg.skip=false` para firmar).
 
 ### 1.1.0
 
