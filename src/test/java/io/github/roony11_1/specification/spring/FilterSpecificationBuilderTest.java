@@ -6,6 +6,7 @@ import io.github.roony11_1.specification.core.filter.FilterConditions;
 import io.github.roony11_1.specification.core.filter.FilterExpression;
 import io.github.roony11_1.specification.core.filter.FilterOperator;
 import io.github.roony11_1.specification.core.filter.Filterable;
+import io.github.roony11_1.specification.core.filter.FilterableFields;
 import io.github.roony11_1.specification.jpa.PathResolver;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -17,24 +18,28 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class FilterSpecificationBuilderTest {
-
+class FilterSpecificationBuilderTest 
+{
     private final CriteriaBuilder cb = mock(CriteriaBuilder.class);
     private final Root<Object> root = mock(Root.class);
     private final CriteriaQuery<Object> query = mock(CriteriaQuery.class);
     private final Predicate predicate = mock(Predicate.class);
 
     @SuppressWarnings("unchecked")
-    private void stubPath(String field, Class<?> javaType) {
+    private void stubPath(String field, Class<?> javaType) 
+    {
         Path<Object> path = mock(Path.class);
         when(path.getJavaType()).thenReturn((Class) javaType);
         String[] parts = field.split("\\.");
@@ -47,7 +52,8 @@ class FilterSpecificationBuilderTest {
     }
 
     @Test
-    void buildSinCondicionesDevuelveConjuncion() {
+    void buildSinCondicionesDevuelveConjuncion() 
+    {
         when(cb.conjunction()).thenReturn(predicate);
 
         Specification<Object> specification = new FilterSpecificationBuilder<Object>().build();
@@ -57,7 +63,8 @@ class FilterSpecificationBuilderTest {
     }
 
     @Test
-    void buildConCondicionDirectaDelegaEnJpaPredicateBuilder() {
+    void buildConCondicionDirectaDelegaEnJpaPredicateBuilder() 
+    {
         var builder = new FilterSpecificationBuilder<Object>()
                 .withCondition(new FilterCondition("id", FilterOperator.EQ, "5"));
 
@@ -72,7 +79,8 @@ class FilterSpecificationBuilderTest {
     }
 
     @Test
-    void buildConListaDeCondiciones() {
+    void buildConListaDeCondiciones() 
+    {
         var builder = new FilterSpecificationBuilder<Object>()
                 .withConditions(List.of(
                         new FilterCondition("id", FilterOperator.EQ, "5"),
@@ -91,7 +99,8 @@ class FilterSpecificationBuilderTest {
     }
 
     @Test
-    void buildConFilterConditionsConCampoAnidado() {
+    void buildConFilterConditionsConCampoAnidado() 
+    {
         FilterConditions conditions = new FilterConditions()
                 .add(new FilterCondition("sucursal.nombre", FilterOperator.EQ, "Central"));
 
@@ -110,7 +119,8 @@ class FilterSpecificationBuilderTest {
     // ---- Paso 3: copia defensiva, nulls, no-mutacion ----
 
     @Test
-    void constructorConFilterConditionsCopiaDefensiva() {
+    void constructorConFilterConditionsCopiaDefensiva() 
+    {
         FilterConditions conditions = new FilterConditions()
                 .add(new FilterCondition("id", FilterOperator.EQ, "5"));
         var builder = new FilterSpecificationBuilder<Object>(conditions);
@@ -118,7 +128,6 @@ class FilterSpecificationBuilderTest {
         conditions.add(new FilterCondition("activo", FilterOperator.EQ, "true")); // no debe afectar
 
         when(cb.conjunction()).thenReturn(predicate);
-        // si hubiera 2 condiciones, no seria conjunction pura; verificamos que solo hay 1 hoja
         stubPath("id", Long.class);
         when(cb.equal(any(), eq(5L))).thenReturn(predicate);
         when(cb.and(any(Predicate[].class))).thenReturn(predicate);
@@ -128,21 +137,23 @@ class FilterSpecificationBuilderTest {
     }
 
     @Test
-    void nullsSonTolerados() {
+    void nullsSonTolerados() 
+    {
         var builder = new FilterSpecificationBuilder<Object>((FilterConditions) null)
                 .withConditions((List<FilterCondition>) null)
                 .withConditions((FilterConditions) null)
                 .withExpression(null)
                 .withConverter(null)
                 .withPathResolver(null)
-                .withFilterable((io.github.roony11_1.specification.core.filter.FilterableFields) null);
+                .withFilterable((FilterableFields) null);
 
         when(cb.conjunction()).thenReturn(predicate);
         assertThat(builder.build().toPredicate(root, query, cb)).isSameAs(predicate);
     }
 
     @Test
-    void withConditionsNoMutaElArgumento() {
+    void withConditionsNoMutaElArgumento() 
+    {
         List<FilterCondition> input = new ArrayList<>();
         input.add(new FilterCondition("id", FilterOperator.EQ, "5"));
         var builder = new FilterSpecificationBuilder<Object>().withConditions(input);
@@ -159,7 +170,8 @@ class FilterSpecificationBuilderTest {
     // ---- Paso 4: FilterExpression AND + OR + NOT ----
 
     @Test
-    void withExpressionOrSeCombinaConCondicionesPorAnd() {
+    void withExpressionOrSeCombinaConCondicionesPorAnd() 
+    {
         Predicate eqPredicate = mock(Predicate.class);
         Predicate orPredicate = mock(Predicate.class);
         Predicate andPredicate = mock(Predicate.class);
@@ -181,11 +193,12 @@ class FilterSpecificationBuilderTest {
         Specification<Object> specification = builder.build();
         assertThat(specification.toPredicate(root, query, cb)).isSameAs(andPredicate);
         verify(cb).or(any(Predicate[].class));
-        verify(cb, org.mockito.Mockito.atLeastOnce()).and(any(Predicate[].class));
+        verify(cb, atLeastOnce()).and(any(Predicate[].class));
     }
 
     @Test
-    void buildConExpresionOneShotNoMutaElBuilder() {
+    void buildConExpresionOneShotNoMutaElBuilder() 
+    {
         Predicate conjunction = mock(Predicate.class);
         var builder = new FilterSpecificationBuilder<Object>();
 
@@ -207,7 +220,8 @@ class FilterSpecificationBuilderTest {
     // ---- Paso 5: allowlist FilterableFields ----
 
     @Test
-    void withFilterableRechazaCampoNoFiltrable() {
+    void withFilterableRechazaCampoNoFiltrable() 
+    {
         var builder = new FilterSpecificationBuilder<Entidad>()
                 .withCondition(new FilterCondition("secreto", FilterOperator.EQ, "x"))
                 .withFilterable(Entidad.class);
@@ -216,7 +230,8 @@ class FilterSpecificationBuilderTest {
     }
 
     @Test
-    void withFilterableAceptaCampoFiltrable() {
+    void withFilterableAceptaCampoFiltrable() 
+    {
         var builder = new FilterSpecificationBuilder<Entidad>()
                 .withCondition(new FilterCondition("nombre", FilterOperator.EQ, "Ana"))
                 .withFilterable(Entidad.class);
@@ -230,7 +245,8 @@ class FilterSpecificationBuilderTest {
     }
 
     @Test
-    void withFilterableNoAbreCampoEnNotNiOr() {
+    void withFilterableNoAbreCampoEnNotNiOr() 
+    {
         var builder = new FilterSpecificationBuilder<Entidad>()
                 .withExpression(FilterExpression.not(
                         FilterExpression.condition(new FilterCondition("secreto", FilterOperator.EQ, "x"))))
@@ -242,7 +258,8 @@ class FilterSpecificationBuilderTest {
     // ---- Paso 6/7: converter + PathResolver ----
 
     @Test
-    void withPathResolverCustom() {
+    void withPathResolverCustom() 
+    {
         PathResolver resolver = (path, field) -> path; // no-op custom
         var builder = new FilterSpecificationBuilder<Object>()
                 .withCondition(new FilterCondition("id", FilterOperator.EQ, "5"))
@@ -257,7 +274,8 @@ class FilterSpecificationBuilderTest {
     // ---- Paso 8: factories estaticas ----
 
     @Test
-    void factoriesEstaticas() {
+    void factoriesEstaticas() 
+    {
         assertThat(FilterSpecificationBuilder.builder()).isNotNull();
         assertThat(FilterSpecificationBuilder.specification(new FilterCondition("id", FilterOperator.EQ, "5"))).isNotNull();
         assertThat(FilterSpecificationBuilder.specification(new FilterConditions())).isNotNull();
@@ -275,8 +293,64 @@ class FilterSpecificationBuilderTest {
         assertThat(a).isNotSameAs(b);
     }
 
+    // ---- Ergonomia (AbstractFilterBuilder) ----
+
+    @Test
+    void withWhenPredicateOmiteNullYPredicadoFalsoYAplicaCuandoPasa() 
+    {
+        AtomicInteger calls = new AtomicInteger();
+
+        var builder = new FilterSpecificationBuilder<Object>()
+                .withWhen((String) null, v -> !v.isBlank(), v -> {
+                    calls.incrementAndGet();
+                    return new FilterCondition("nombre", FilterOperator.EQ, v);
+                })
+                .withWhen("   ", v -> !v.isBlank(), v -> {
+                    calls.incrementAndGet();
+                    return new FilterCondition("nombre", FilterOperator.EQ, v);
+                })
+                .withWhen("Ana", v -> !v.isBlank(), v -> {
+                    calls.incrementAndGet();
+                    return new FilterCondition("nombre", FilterOperator.EQ, v);
+                });
+
+        stubPath("nombre", String.class);
+        when(cb.equal(any(), eq("Ana"))).thenReturn(predicate);
+        when(cb.and(any(Predicate[].class))).thenReturn(predicate);
+
+        assertThat(builder.build().toPredicate(root, query, cb)).isSameAs(predicate);
+        assertThat(calls.get()).isEqualTo(1);
+        verify(cb).equal(any(), eq("Ana"));
+        verify(cb, never()).conjunction();
+    }
+
+    @Test
+    void withWhenBooleanoYWithGroupSeValidanConAllowlist() 
+    {
+        var builder = new FilterSpecificationBuilder<Entidad>()
+                .withWhen(true, () -> new FilterCondition("nombre", FilterOperator.EQ, "Ana"))
+                .withGroup(group -> group.add(new FilterCondition("secreto", FilterOperator.EQ, "x")))
+                .withFilterable(Entidad.class);
+
+        assertThatThrownBy(builder::build).isInstanceOf(FilterException.class);
+    }
+
+    @Test
+    void withGroupVacioNoAgregaCondiciones() 
+    {
+        when(cb.conjunction()).thenReturn(predicate);
+
+        Specification<Object> specification = new FilterSpecificationBuilder<Object>()
+                .withGroup(group -> { /* vacio */ })
+                .build();
+
+        assertThat(specification.toPredicate(root, query, cb)).isSameAs(predicate);
+        verify(cb).conjunction();
+    }
+
     /** Entidad de prueba para allowlist. */
-    static class Entidad {
+    static class Entidad 
+    {
         @Filterable
         String nombre;
         String secreto;
