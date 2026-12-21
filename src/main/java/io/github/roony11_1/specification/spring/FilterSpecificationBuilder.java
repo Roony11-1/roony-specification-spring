@@ -19,7 +19,6 @@ public class FilterSpecificationBuilder<T> extends AbstractFilterBuilder<FilterS
 {
     private IValueConverter converter;
     private PathResolver pathResolver;
-    private FilterableFields filterableFields;
 
     public FilterSpecificationBuilder()
     {
@@ -104,42 +103,41 @@ public class FilterSpecificationBuilder<T> extends AbstractFilterBuilder<FilterS
         return this;
     }
 
+    @Override
     public FilterSpecificationBuilder<T> withFilterable(FilterableFields fields)
     {
-        this.filterableFields = fields;
+        super.withFilterable(fields);
         return this;
     }
 
     public FilterSpecificationBuilder<T> withFilterable(Class<T> entityType)
     {
         Objects.requireNonNull(entityType, "entityType must not be null");
-        this.filterableFields = FilterableFields.of(entityType);
-        return this;
+        return withFilterable(FilterableFields.of(entityType));
     }
 
     public FilterSpecificationBuilder<T> withFilterable(Class<T> entityType, FilterableModel model)
     {
         Objects.requireNonNull(entityType, "entityType must not be null");
-        this.filterableFields = FilterableFields.of(entityType, model);
-        return this;
+        return withFilterable(FilterableFields.of(entityType, model));
     }
 
     public Specification<T> build()
     {
-        return buildInternal(resolveEffectiveExpression());
+        return buildInternal(effectiveExpression());
     }
 
     public Specification<T> build(FilterExpression expression)
     {
-        FilterExpression base = resolveEffectiveExpression();
+        FilterExpression base = effectiveExpression();
         FilterExpression effective = mergeExpressions(base, expression);
         return buildInternal(effective);
     }
 
     private Specification<T> buildInternal(FilterExpression effective)
     {
-        if (filterableFields != null)
-            filterableFields.validateExpression(effective);
+        if (filterableFields() != null)
+            filterableFields().validateExpression(effective);
 
         JpaPredicateBuilder delegate = new JpaPredicateBuilder(converter, pathResolver);
         return (root, query, cb) -> delegate.toPredicate(root, query, cb, effective);
