@@ -55,7 +55,7 @@ Esto permite utilizar el mismo modelo de condiciones independientemente de la ca
 <dependency>
     <groupId>io.github.roony11-1</groupId>
     <artifactId>roony-specification-spring</artifactId>
-    <version>2.3.0</version>
+    <version>2.4.0</version>
 </dependency>
 ```
 
@@ -158,7 +158,7 @@ Specification<Producto> specification =
 
 ### Builder fluido de alto nivel
 
-`FilterSpecificationBuilder` hereda la capa fluida de `AbstractFilterBuilder` (core 2.2.0); no hace falta construir `FilterCondition` a mano:
+`FilterSpecificationBuilder` hereda la capa fluida de `AbstractFilterBuilder` (core 2.3.0); no hace falta construir `FilterCondition` a mano:
 
 ```java
 Specification<Producto> specification =
@@ -167,12 +167,11 @@ Specification<Producto> specification =
                 .equalTo("estado", "PUBLICADO")
                 .greaterThan("stock", 0)
                 .iLike("nombre", "tec")
-                .withWhen(precioMin, Objects::nonNull,
-                        (b, value) -> b.greaterThanOrEqualTo("precio", value))
+                .withWhen(precioMin, (b, value) -> b.greaterThanOrEqualTo("precio", value))
                 .build();
 ```
 
-Métodos disponibles: `equalTo`, `notEqualTo`, `greaterThan`, `greaterThanOrEqualTo`, `lessThan`, `lessThanOrEqualTo`, `between`, `in` (colección o varargs), `isNull`, `isNotNull`, `like`, `iLike`; `withWhen(valor, predicado, (b, valor) -> ...)` y `withWhen(boolean, b -> ...)`; allowlist `withFilterable(FilterableFields)`, `withFilterable(Class<?>)` y `withFilterable(Class<?>, FilterableModel)`. `withCondition`/`withConditions` siguen disponibles.
+Métodos disponibles: `equalTo`, `notEqualTo`, `greaterThan`, `greaterThanOrEqualTo`, `lessThan`, `lessThanOrEqualTo`, `between`, `in` (colección o varargs), `isNull`, `isNotNull`, `like`, `iLike`; `withWhen(valor, (b, valor) -> ...)` (compacto: omite `null` y `String` en blanco), `withWhen(valor, predicado, (b, valor) -> ...)` y `withWhen(boolean, b -> ...)`; allowlist `withFilterable(FilterableFields)`, `withFilterable(Class<?>)` y `withFilterable(Class<?>, FilterableModel)`. `withCondition`/`withConditions` siguen disponibles.
 
 ## Operadores
 
@@ -229,8 +228,8 @@ Cada módulo tiene una responsabilidad concreta:
 
 ## Dependencias
 
-* `roony-specification-core` **2.2.0**
-* `roony-specification-jpa` **2.3.0**
+* `roony-specification-core` **2.3.0**
+* `roony-specification-jpa` **2.4.0**
 * `spring-data-jpa` (`provided`)
 * `spring-boot-autoconfigure` (`provided`, Spring Boot 4.2.0)
 
@@ -247,10 +246,11 @@ Cada módulo tiene una responsabilidad concreta:
 
 Las versiones siguen [Semantic Versioning](https://semver.org/).
 
-### 2.3.0
+### 2.4.0
 
-* Sobre `roony-specification-core` **2.2.0** + `roony-specification-jpa` **2.3.0**.
+* Sobre `roony-specification-core` **2.3.0** + `roony-specification-jpa` **2.4.0**.
 * Hereda de `AbstractFilterBuilder` la capa fluida de alto nivel (`equalTo`, `iLike`, `between`, `withWhen`, ...) y la allowlist unificada `withFilterable(Class<?>)` / `withFilterable(Class<?>, FilterableModel)`, eliminando los overrides duplicados de Spring.
+* Overload compacto `withWhen(valor, (b, valor) -> ...)` (omite `null` y `String` en blanco; `false` y `0` cuentan como presentes).
 * `withCondition`/`withConditions`/`withExpression` se mantienen sin cambios.
 
 ### 2.0.0
