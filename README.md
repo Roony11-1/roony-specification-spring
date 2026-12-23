@@ -55,7 +55,7 @@ Esto permite utilizar el mismo modelo de condiciones independientemente de la ca
 <dependency>
     <groupId>io.github.roony11-1</groupId>
     <artifactId>roony-specification-spring</artifactId>
-    <version>2.4.0</version>
+    <version>2.5.0</version>
 </dependency>
 ```
 
@@ -73,19 +73,22 @@ Este módulo incluye auto-configuración (`RoonySpecificationAutoConfiguration`)
 
 ```properties
 roony.specification.enabled=true
+roony.specification.filter-policy=STRICT   # STRICT (default) u OPEN; override con builder.policy(...)
 ```
 
-**No** se registra un `FilterSpecificationBuilder` singleton: es **mutable** y **no thread-safe**. Se expone un bean **`FilterSpecificationBuilderFactory`** (singleton sin estado, `@ConditionalOnMissingBean`) que entrega un **builder nuevo por llamada** (`create()`, `create(FilterConditions)`, `create(List<FilterCondition>)`):
+**No** se registra un `FilterSpecificationBuilder` singleton: es **mutable** y **no thread-safe**. Se expone un bean **`FilterSpecificationBuilderFactory`** (singleton sin estado, `@ConditionalOnMissingBean`) que entrega un **builder nuevo por llamada** (`create()`, `create(Class<T>)`, `create(FilterConditions[, Class<T>])`, `create(List<FilterCondition>[, Class<T>])`). La factoría recibe la propiedad global `roony.specification.filter-policy` (`FilterPolicy.STRICT` si falta), que se usa como default; la clase de entidad pasada directa al builder activa la allowlist:
 
 ```java
 @Autowired
 FilterSpecificationBuilderFactory specifications;
 
 Specification<Usuario> spec = specifications
-        .<Usuario>create()
+        .create(Usuario.class)
         .withConditions(conditions)
         .build();
 ```
+
+Precedencia de la política: `builder.policy(FilterPolicy)` > `@FilterMode` en la entidad > `roony.specification.filter-policy` > `STRICT`.
 
 ## Uso
 
@@ -158,12 +161,12 @@ Specification<Producto> specification =
 
 ### Builder fluido de alto nivel
 
-`FilterSpecificationBuilder` hereda la capa fluida de `AbstractFilterBuilder` (core 2.3.0); no hace falta construir `FilterCondition` a mano:
+`FilterSpecificationBuilder` hereda la capa fluida de `AbstractFilterBuilder` (core 2.4.0); no hace falta construir `FilterCondition` a mano:
 
 ```java
 Specification<Producto> specification =
-        new FilterSpecificationBuilder<Producto>()
-                .withFilterable(Producto.class)   // allowlist unificada (@Filterable)
+        new FilterSpecificationBuilder<Producto>(Producto.class)
+                .policy(FilterPolicy.STRICT)      // opcional: override puntual (STRICT por defecto)
                 .equalTo("estado", "PUBLICADO")
                 .greaterThan("stock", 0)
                 .iLike("nombre", "tec")
@@ -171,7 +174,7 @@ Specification<Producto> specification =
                 .build();
 ```
 
-Métodos disponibles: `equalTo`, `notEqualTo`, `greaterThan`, `greaterThanOrEqualTo`, `lessThan`, `lessThanOrEqualTo`, `between`, `in` (colección o varargs), `isNull`, `isNotNull`, `like`, `iLike`; `withWhen(valor, (b, valor) -> ...)` (compacto: omite `null` y `String` en blanco), `withWhen(valor, predicado, (b, valor) -> ...)` y `withWhen(boolean, b -> ...)`; allowlist `withFilterable(FilterableFields)`, `withFilterable(Class<?>)` y `withFilterable(Class<?>, FilterableModel)`. `withCondition`/`withConditions` siguen disponibles.
+Métodos disponibles: `equalTo`, `notEqualTo`, `greaterThan`, `greaterThanOrEqualTo`, `lessThan`, `lessThanOrEqualTo`, `between`, `in` (colección o varargs), `isNull`, `isNotNull`, `like`, `iLike`; `withWhen(valor, (b, valor) -> ...)` (compacto: omite `null` y `String` en blanco), `withWhen(valor, predicado, (b, valor) -> ...)` y `withWhen(boolean, b -> ...)`; allowlist `withFilterable(FilterableFields)` y `policy(FilterPolicy)`. La clase de entidad se pasa directa al constructor (o a `FilterSpecificationBuilder.builder(Producto.class)` / `factory.create(Producto.class)`); los overloads `withFilterable(Class<?>)` y `withFilterable(Class<?>, FilterableModel)` quedan deprecados (`@Deprecated(forRemoval = true)`) y siguen funcionando. `withCondition`/`withConditions` siguen disponibles.
 
 ## Operadores
 
@@ -228,15 +231,15 @@ Cada módulo tiene una responsabilidad concreta:
 
 ## Dependencias
 
-* `roony-specification-core` **2.3.0**
-* `roony-specification-jpa` **2.4.0**
+* `roony-specification-core` **2.4.0**
+* `roony-specification-jpa` **2.5.0**
 * `spring-data-jpa` (`provided`)
 * `spring-boot-autoconfigure` (`provided`, Spring Boot 4.2.0)
 
 ## `FilterExpression`, allowlist, conversión, paths, factories
 
 * **`FilterExpression`** (core 2.0.0, `core.filter`): **AND + OR + NOT** (`Condition`/`And`/`Or`/`Not`, `and/or/not`, `FilterConditions.toExpression()`). `withExpression(expr)`, `withExpression(...).build()`, `build(expr)` (one-shot, no muta), `new FilterSpecificationBuilder<>(expr)`. Condiciones acumuladas se combinan con la expresión mediante **AND**. `And[]`→`conjunction`, `Or[]`→`disjunction`. **No XOR**. `FilterConditions` sigue **AND plano**; vacío→`conjunction`. Semántica SQL **3VL** heredada de JPA/Criteria, alineada con `InMemoryFilter` de core (misma expresión ⇒ mismas filas).
-* **Allowlist** (`FilterableFields`, core; **default-deny**): `withFilterable(FilterableFields)`, `withFilterable(Class<?>)`, `withFilterable(Class<?>, FilterableModel)` (heredados de `AbstractFilterBuilder`; misma firma que JPA y R2DBC). Valida **todas las hojas** (condiciones + `FilterExpression`, dentro de `NOT`/`OR`): `INVALID_FIELD`/`INVALID_OPERATOR`; alias resuelto para validar **sin reescribir** `field`; campo emitido = nombre interno; `page/size/sort` fuera. **No es control de acceso a la base de datos** ni sustituye autorización; no `Hibernate @Filter`; no SQL concatenado; no enumeración. `@Filterable` ≠ `@Filter`.
+* **Allowlist** (`FilterableFields`, core; política `STRICT` por defecto / `OPEN` opcional, `@FilterMode`, `@NotFilterable`): la clase de entidad se pasa directa al constructor/factoría (`new FilterSpecificationBuilder<>(Producto.class)`, `factory.create(Producto.class)`) y activa la validación automáticamente; `withFilterable(FilterableFields)` permite una allowlist explícita y `policy(FilterPolicy)` es el override puntual. `withFilterable(Class<?>)` / `withFilterable(Class<?>, FilterableModel)` quedan deprecados (`@Deprecated(forRemoval = true)`). Valida **todas las hojas** (condiciones + `FilterExpression`, dentro de `NOT`/`OR`): `INVALID_FIELD`/`INVALID_OPERATOR`; alias resuelto para validar **sin reescribir** `field`; campo emitido = nombre interno; `page/size/sort` fuera. `@NotFilterable` gana siempre, también sobre `@Filterable`. **No es control de acceso a la base de datos** ni sustituye autorización; no `Hibernate @Filter`; no SQL concatenado; no enumeración. `@Filterable` ≠ `@Filter`.
 * **Conversión**: `withConverter(IValueConverter)` (null→`DefaultValueConverter`); constructores con `IValueConverter`/`PathResolver`. `MISSING_VALUE`/`INVALID_VALUE`/`UNSUPPORTED_TYPE`/`INVALID_ARITY`/`INVALID_COLLECTION` se propagan. `FilterException(FilterErrorCode,...)`.
 * **Paths**: `withPathResolver(PathResolver)` (null→`PathResolver.defaultResolver()`); `DotPathResolver`; `a.b`; `INVALID_FIELD`.
 * **Factories**: `FilterSpecificationBuilder.builder()`, `specification(FilterCondition|FilterConditions|List<FilterCondition>|FilterExpression)`, `FilterSpecificationBuilderFactory`. `build()` nunca `null`; `Specification.and/or/not`, `where`.
@@ -245,6 +248,14 @@ Cada módulo tiene una responsabilidad concreta:
 ## Versionado
 
 Las versiones siguen [Semantic Versioning](https://semver.org/).
+
+### 2.5.0
+
+* Sobre `roony-specification-core` **2.4.0** + `roony-specification-jpa` **2.5.0**.
+* `FilterSpecificationBuilder`: constructores y factoría con la **clase de entidad directa** (`FilterSpecificationBuilder(Class<T>)`, `FilterSpecificationBuilder.builder(Class<T>)`, `factory.create(Class<T>)`, `create(conditions, Class<T>)`, etc.), que activa la allowlist automáticamente.
+* `policy(FilterPolicy)` como override puntual; propiedad global `roony.specification.filter-policy` (`STRICT` por defecto) inyectada en `FilterSpecificationBuilderFactory`.
+* Precedencia: `builder.policy(...)` > `@FilterMode` de la entidad > `roony.specification.filter-policy` > `STRICT`.
+* `withFilterable(Class<?>)` / `withFilterable(Class<?>, FilterableModel)` deprecados (`@Deprecated(forRemoval = true)`) heredados de core; siguen funcionando igual durante la 2.x.
 
 ### 2.4.0
 
