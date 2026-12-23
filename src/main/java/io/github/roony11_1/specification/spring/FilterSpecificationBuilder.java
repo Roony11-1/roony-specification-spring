@@ -9,6 +9,7 @@ import io.github.roony11_1.specification.core.filter.AbstractFilterBuilder;
 import io.github.roony11_1.specification.core.filter.FilterCondition;
 import io.github.roony11_1.specification.core.filter.FilterConditions;
 import io.github.roony11_1.specification.core.filter.FilterExpression;
+import io.github.roony11_1.specification.core.filter.FilterPolicy;
 import io.github.roony11_1.specification.jpa.JpaPredicateBuilder;
 import io.github.roony11_1.specification.jpa.PathResolver;
 
@@ -22,9 +23,19 @@ public class FilterSpecificationBuilder<T> extends AbstractFilterBuilder<FilterS
         super();
     }
 
+    public FilterSpecificationBuilder(Class<T> entityType)
+    {
+        super(entityType);
+    }
+
     public FilterSpecificationBuilder(FilterConditions conditions)
     {
         super(conditions);
+    }
+
+    public FilterSpecificationBuilder(FilterConditions conditions, Class<T> entityType)
+    {
+        super(conditions, entityType);
     }
 
     public FilterSpecificationBuilder(List<FilterCondition> conditions)
@@ -32,9 +43,20 @@ public class FilterSpecificationBuilder<T> extends AbstractFilterBuilder<FilterS
         super(conditions);
     }
 
+    public FilterSpecificationBuilder(List<FilterCondition> conditions, Class<T> entityType)
+    {
+        super(conditions, entityType);
+    }
+
     public FilterSpecificationBuilder(FilterExpression expression)
     {
         super();
+        setExpression(expression);
+    }
+
+    public FilterSpecificationBuilder(FilterExpression expression, Class<T> entityType)
+    {
+        super(entityType);
         setExpression(expression);
     }
 
@@ -57,6 +79,38 @@ public class FilterSpecificationBuilder<T> extends AbstractFilterBuilder<FilterS
         this.pathResolver = pathResolver;
     }
 
+    public FilterSpecificationBuilder(FilterPolicy defaultPolicy)
+    {
+        super(defaultPolicy);
+    }
+
+    public FilterSpecificationBuilder(Class<T> entityType, FilterPolicy defaultPolicy)
+    {
+        super(entityType, defaultPolicy);
+    }
+
+    public FilterSpecificationBuilder(FilterConditions conditions, FilterPolicy defaultPolicy)
+    {
+        super(conditions, (Class<?>) null, defaultPolicy);
+    }
+
+    public FilterSpecificationBuilder(
+        FilterConditions conditions, Class<T> entityType, FilterPolicy defaultPolicy)
+    {
+        super(conditions, entityType, defaultPolicy);
+    }
+
+    public FilterSpecificationBuilder(List<FilterCondition> conditions, FilterPolicy defaultPolicy)
+    {
+        super(conditions, (Class<?>) null, defaultPolicy);
+    }
+
+    public FilterSpecificationBuilder(
+        List<FilterCondition> conditions, Class<T> entityType, FilterPolicy defaultPolicy)
+    {
+        super(conditions, entityType, defaultPolicy);
+    }
+
     @Override
     protected FilterSpecificationBuilder<T> self()
     {
@@ -66,6 +120,11 @@ public class FilterSpecificationBuilder<T> extends AbstractFilterBuilder<FilterS
     public static <T> FilterSpecificationBuilder<T> builder()
     {
         return new FilterSpecificationBuilder<>();
+    }
+
+    public static <T> FilterSpecificationBuilder<T> builder(Class<T> entityType)
+    {
+        return new FilterSpecificationBuilder<>(entityType);
     }
 
     public static <T> Specification<T> specification(FilterCondition condition)
@@ -118,8 +177,7 @@ public class FilterSpecificationBuilder<T> extends AbstractFilterBuilder<FilterS
 
     private Specification<T> buildInternal(FilterExpression effective)
     {
-        if (filterableFields() != null)
-            filterableFields().validateExpression(effective);
+        validateExpression(effective);
 
         JpaPredicateBuilder delegate = new JpaPredicateBuilder(converter, pathResolver);
         return (root, query, cb) -> delegate.toPredicate(root, query, cb, effective);

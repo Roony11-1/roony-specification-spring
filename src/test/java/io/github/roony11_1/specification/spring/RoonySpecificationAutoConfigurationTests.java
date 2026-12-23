@@ -6,6 +6,8 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.data.jpa.domain.Specification;
 
+import io.github.roony11_1.specification.core.filter.FilterPolicy;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -89,5 +91,21 @@ class RoonySpecificationAutoConfigurationTests
             // el bean factory es singleton, pero los builders no
             assertThat(context.getBean(FilterSpecificationBuilderFactory.class)).isSameAs(factory);
         });
+    }
+
+    @Test
+    void propiedadGlobalFilterPolicySeInyectaEnLaFactoria()
+    {
+        contextRunner
+            .withPropertyValues("roony.specification.filter-policy=OPEN")
+            .run(context -> {
+                assertThat(context).hasSingleBean(FilterSpecificationBuilderFactory.class);
+                assertThat(context.getBean(FilterSpecificationBuilderFactory.class).defaultPolicy())
+                    .isEqualTo(FilterPolicy.OPEN);
+            });
+
+        contextRunner.run(context ->
+            assertThat(context.getBean(FilterSpecificationBuilderFactory.class).defaultPolicy())
+                .isEqualTo(FilterPolicy.STRICT));
     }
 }

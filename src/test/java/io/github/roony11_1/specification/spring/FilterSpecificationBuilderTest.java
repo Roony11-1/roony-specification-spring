@@ -4,9 +4,12 @@ import io.github.roony11_1.specification.core.exceptions.FilterException;
 import io.github.roony11_1.specification.core.filter.FilterCondition;
 import io.github.roony11_1.specification.core.filter.FilterConditions;
 import io.github.roony11_1.specification.core.filter.FilterExpression;
+import io.github.roony11_1.specification.core.filter.FilterMode;
 import io.github.roony11_1.specification.core.filter.FilterOperator;
+import io.github.roony11_1.specification.core.filter.FilterPolicy;
 import io.github.roony11_1.specification.core.filter.Filterable;
 import io.github.roony11_1.specification.core.filter.FilterableFields;
+import io.github.roony11_1.specification.core.filter.NotFilterable;
 import io.github.roony11_1.specification.jpa.PathResolver;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -354,5 +357,97 @@ class FilterSpecificationBuilderTest
         @Filterable
         String nombre;
         String secreto;
+    }
+
+    @FilterMode(FilterPolicy.OPEN)
+    static class EntidadAbierta
+    {
+        String libre;
+        @NotFilterable
+        String bloqueado;
+    }
+
+    @FilterMode(FilterPolicy.STRICT)
+    static class EntidadStrict
+    {
+        @Filterable
+        String nombre;
+        String libre;
+    }
+
+    // ---- politica / constructor con clase ----
+
+    @Test
+    void constructorConClaseAplicaStrictPorDefecto()
+    {
+        var builder = new FilterSpecificationBuilder<Entidad>(Entidad.class)
+                .withCondition(new FilterCondition("secreto", FilterOperator.EQ, "x"));
+
+        assertThatThrownBy(builder::build).isInstanceOf(FilterException.class);
+    }
+
+    @Test
+    void constructorConClaseAceptaCampoFiltrable()
+    {
+        var builder = new FilterSpecificationBuilder<Entidad>(Entidad.class)
+                .equalTo("nombre", "Ana");
+
+        stubPath("nombre", String.class);
+        when(cb.equal(any(), eq("Ana"))).thenReturn(predicate);
+        when(cb.and(any(Predicate[].class))).thenReturn(predicate);
+
+        assertThat(builder.build()).isNotNull();
+    }
+
+    @Test
+    void filterModeOpenPermiteLibreYNotFilterableSiempreGana()
+    {
+        var permitido = new FilterSpecificationBuilder<EntidadAbierta>(EntidadAbierta.class)
+                .equalTo("libre", "x");
+
+        stubPath("libre", String.class);
+        when(cb.equal(any(), eq("x"))).thenReturn(predicate);
+        when(cb.and(any(Predicate[].class))).thenReturn(predicate);
+        assertThat(permitido.build()).isNotNull();
+
+        var bloqueado = new FilterSpecificationBuilder<EntidadAbierta>(EntidadAbierta.class)
+                .policy(FilterPolicy.OPEN)
+                .equalTo("bloqueado", "x");
+
+        assertThatThrownBy(bloqueado::build).isInstanceOf(FilterException.class);
+    }
+
+    @Test
+    void policyDelBuilderGanaSobreFilterModeDelModelo()
+    {
+        var builder = new FilterSpecificationBuilder<EntidadAbierta>(EntidadAbierta.class)
+                .policy(FilterPolicy.STRICT)
+                .equalTo("libre", "x");
+
+        assertThatThrownBy(builder::build).isInstanceOf(FilterException.class);
+    }
+
+    @Test
+    void propiedadGlobalOpenSeUsaPorDefectoPeroFilterModeYOverrideGanan()
+    {
+        var factory = new FilterSpecificationBuilderFactory(FilterPolicy.OPEN);
+
+        // sin @FilterMode y sin override => global OPEN
+        var globalOpen = factory.create(Entidad.class).equalTo("secreto", "x");
+        stubPath("secreto", String.class);
+        when(cb.equal(any(), eq("x"))).thenReturn(predicate);
+        when(cb.and(any(Predicate[].class))).thenReturn(predicate);
+        assertThat(globalOpen.build()).isNotNull();
+
+        // @FilterMode(STRICT) en el modelo gana sobre global OPEN
+        assertThatThrownBy(() -> factory.create(EntidadStrict.class).equalTo("libre", "x").build())
+                .isInstanceOf(FilterException.class);
+
+        // override del builder gana sobre global OPEN
+        assertThatThrownBy(() -> factory.create(Entidad.class)
+                .policy(FilterPolicy.STRICT)
+                .equalTo("secreto", "x")
+                .build())
+                .isInstanceOf(FilterException.class);
     }
 }

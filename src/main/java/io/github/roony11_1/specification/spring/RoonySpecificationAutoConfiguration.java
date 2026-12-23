@@ -1,11 +1,14 @@
 package io.github.roony11_1.specification.spring;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.jpa.domain.Specification;
+
+import io.github.roony11_1.specification.core.filter.FilterPolicy;
 
 /**
  * Auto-configuracion de roony-specification-spring para Spring Boot 4.
@@ -37,6 +40,11 @@ public class RoonySpecificationAutoConfiguration
     /**
      * Factoria de {@link FilterSpecificationBuilder}. Se puede sobrescribir
      * declarando un {@link FilterSpecificationBuilderFactory} propio.
+     * <p>
+     * Propiedad global opcional {@code roony.specification.filter-policy}
+     * ({@link FilterPolicy}, por defecto {@code STRICT}). El override
+     * {@code builder.policy(...)} y {@code @FilterMode} en el modelo tienen
+     * prioridad sobre esta propiedad.
      *
      * @return una {@link FilterSpecificationBuilderFactory} nueva; cada
      *         {@code create(...)} produce un {@link FilterSpecificationBuilder}
@@ -44,8 +52,9 @@ public class RoonySpecificationAutoConfiguration
      */
     @Bean
     @ConditionalOnMissingBean
-    public FilterSpecificationBuilderFactory filterSpecificationBuilderFactory()
+    public FilterSpecificationBuilderFactory filterSpecificationBuilderFactory(
+        @Value("${roony.specification.filter-policy:STRICT}") FilterPolicy defaultPolicy)
     {
-        return new FilterSpecificationBuilderFactory();
+        return new FilterSpecificationBuilderFactory(defaultPolicy);
     }
 }
