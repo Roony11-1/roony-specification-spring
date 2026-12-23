@@ -55,7 +55,7 @@ Esto permite utilizar el mismo modelo de condiciones independientemente de la ca
 <dependency>
     <groupId>io.github.roony11-1</groupId>
     <artifactId>roony-specification-spring</artifactId>
-    <version>2.0.0</version>
+    <version>2.3.0</version>
 </dependency>
 ```
 
@@ -156,6 +156,24 @@ Specification<Producto> specification =
                 .and(otherSpecification);
 ```
 
+### Builder fluido de alto nivel
+
+`FilterSpecificationBuilder` hereda la capa fluida de `AbstractFilterBuilder` (core 2.2.0); no hace falta construir `FilterCondition` a mano:
+
+```java
+Specification<Producto> specification =
+        new FilterSpecificationBuilder<Producto>()
+                .withFilterable(Producto.class)   // allowlist unificada (@Filterable)
+                .equalTo("estado", "PUBLICADO")
+                .greaterThan("stock", 0)
+                .iLike("nombre", "tec")
+                .withWhen(precioMin, Objects::nonNull,
+                        (b, value) -> b.greaterThanOrEqualTo("precio", value))
+                .build();
+```
+
+Métodos disponibles: `equalTo`, `notEqualTo`, `greaterThan`, `greaterThanOrEqualTo`, `lessThan`, `lessThanOrEqualTo`, `between`, `in` (colección o varargs), `isNull`, `isNotNull`, `like`, `iLike`; `withWhen(valor, predicado, (b, valor) -> ...)` y `withWhen(boolean, b -> ...)`; allowlist `withFilterable(FilterableFields)`, `withFilterable(Class<?>)` y `withFilterable(Class<?>, FilterableModel)`. `withCondition`/`withConditions` siguen disponibles.
+
 ## Operadores
 
 La sintaxis de filtros pertenece a `roony-specification-core`.
@@ -211,15 +229,15 @@ Cada módulo tiene una responsabilidad concreta:
 
 ## Dependencias
 
-* `roony-specification-core`
-* `roony-specification-jpa`
+* `roony-specification-core` **2.2.0**
+* `roony-specification-jpa` **2.3.0**
 * `spring-data-jpa` (`provided`)
 * `spring-boot-autoconfigure` (`provided`, Spring Boot 4.2.0)
 
 ## `FilterExpression`, allowlist, conversión, paths, factories
 
 * **`FilterExpression`** (core 2.0.0, `core.filter`): **AND + OR + NOT** (`Condition`/`And`/`Or`/`Not`, `and/or/not`, `FilterConditions.toExpression()`). `withExpression(expr)`, `withExpression(...).build()`, `build(expr)` (one-shot, no muta), `new FilterSpecificationBuilder<>(expr)`. Condiciones acumuladas se combinan con la expresión mediante **AND**. `And[]`→`conjunction`, `Or[]`→`disjunction`. **No XOR**. `FilterConditions` sigue **AND plano**; vacío→`conjunction`. Semántica SQL **3VL** heredada de JPA/Criteria, alineada con `InMemoryFilter` de core (misma expresión ⇒ mismas filas).
-* **Allowlist** (`FilterableFields`, core; **default-deny**): `withFilterable(FilterableFields)`, `withFilterable(Class<T>)`, `withFilterable(Class<T>, FilterableModel)`. Valida **todas las hojas** (condiciones + `FilterExpression`, dentro de `NOT`/`OR`): `INVALID_FIELD`/`INVALID_OPERATOR`; alias resuelto para validar **sin reescribir** `field`; campo emitido = nombre interno; `page/size/sort` fuera. **No es control de acceso a la base de datos** ni sustituye autorización; no `Hibernate @Filter`; no SQL concatenado; no enumeración. `@Filterable` ≠ `@Filter`.
+* **Allowlist** (`FilterableFields`, core; **default-deny**): `withFilterable(FilterableFields)`, `withFilterable(Class<?>)`, `withFilterable(Class<?>, FilterableModel)` (heredados de `AbstractFilterBuilder`; misma firma que JPA y R2DBC). Valida **todas las hojas** (condiciones + `FilterExpression`, dentro de `NOT`/`OR`): `INVALID_FIELD`/`INVALID_OPERATOR`; alias resuelto para validar **sin reescribir** `field`; campo emitido = nombre interno; `page/size/sort` fuera. **No es control de acceso a la base de datos** ni sustituye autorización; no `Hibernate @Filter`; no SQL concatenado; no enumeración. `@Filterable` ≠ `@Filter`.
 * **Conversión**: `withConverter(IValueConverter)` (null→`DefaultValueConverter`); constructores con `IValueConverter`/`PathResolver`. `MISSING_VALUE`/`INVALID_VALUE`/`UNSUPPORTED_TYPE`/`INVALID_ARITY`/`INVALID_COLLECTION` se propagan. `FilterException(FilterErrorCode,...)`.
 * **Paths**: `withPathResolver(PathResolver)` (null→`PathResolver.defaultResolver()`); `DotPathResolver`; `a.b`; `INVALID_FIELD`.
 * **Factories**: `FilterSpecificationBuilder.builder()`, `specification(FilterCondition|FilterConditions|List<FilterCondition>|FilterExpression)`, `FilterSpecificationBuilderFactory`. `build()` nunca `null`; `Specification.and/or/not`, `where`.
@@ -228,6 +246,12 @@ Cada módulo tiene una responsabilidad concreta:
 ## Versionado
 
 Las versiones siguen [Semantic Versioning](https://semver.org/).
+
+### 2.3.0
+
+* Sobre `roony-specification-core` **2.2.0** + `roony-specification-jpa` **2.3.0**.
+* Hereda de `AbstractFilterBuilder` la capa fluida de alto nivel (`equalTo`, `iLike`, `between`, `withWhen`, ...) y la allowlist unificada `withFilterable(Class<?>)` / `withFilterable(Class<?>, FilterableModel)`, eliminando los overrides duplicados de Spring.
+* `withCondition`/`withConditions`/`withExpression` se mantienen sin cambios.
 
 ### 2.0.0
 

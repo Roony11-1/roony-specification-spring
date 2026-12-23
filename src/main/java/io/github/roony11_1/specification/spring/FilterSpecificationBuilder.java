@@ -1,7 +1,6 @@
 package io.github.roony11_1.specification.spring;
 
 import java.util.List;
-import java.util.Objects;
 
 import org.springframework.data.jpa.domain.Specification;
 
@@ -10,8 +9,6 @@ import io.github.roony11_1.specification.core.filter.AbstractFilterBuilder;
 import io.github.roony11_1.specification.core.filter.FilterCondition;
 import io.github.roony11_1.specification.core.filter.FilterConditions;
 import io.github.roony11_1.specification.core.filter.FilterExpression;
-import io.github.roony11_1.specification.core.filter.FilterableFields;
-import io.github.roony11_1.specification.core.filter.FilterableModel;
 import io.github.roony11_1.specification.jpa.JpaPredicateBuilder;
 import io.github.roony11_1.specification.jpa.PathResolver;
 
@@ -103,24 +100,9 @@ public class FilterSpecificationBuilder<T> extends AbstractFilterBuilder<FilterS
         return this;
     }
 
-    @Override
-    public FilterSpecificationBuilder<T> withFilterable(FilterableFields fields)
-    {
-        super.withFilterable(fields);
-        return this;
-    }
-
-    public FilterSpecificationBuilder<T> withFilterable(Class<T> entityType)
-    {
-        Objects.requireNonNull(entityType, "entityType must not be null");
-        return withFilterable(FilterableFields.of(entityType));
-    }
-
-    public FilterSpecificationBuilder<T> withFilterable(Class<T> entityType, FilterableModel model)
-    {
-        Objects.requireNonNull(entityType, "entityType must not be null");
-        return withFilterable(FilterableFields.of(entityType, model));
-    }
+    // withFilterable(FilterableFields), withFilterable(Class<?>) y
+    // withFilterable(Class<?>, FilterableModel) se heredan de
+    // AbstractFilterBuilder (misma API que R2DBC y JPA).
 
     public Specification<T> build()
     {
